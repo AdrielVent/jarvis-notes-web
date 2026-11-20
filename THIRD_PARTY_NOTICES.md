@@ -1,6 +1,6 @@
 # Third-party notices
 
-Jarvis Notes (web) reimplements visual techniques from the two projects below in CSS. It bundles no third-party images. No third-party fonts are bundled. Two libraries/models are loaded at runtime and are listed at the end.
+Jarvis Notes (web) reimplements visual techniques from the two projects below in CSS. It bundles no third-party images. Two open fonts are bundled (see Fonts below). Two libraries/models are loaded at runtime and are listed at the end.
 
 ## SwiftUI-AquaButton
 
@@ -68,6 +68,10 @@ SOFTWARE.
 ## Wallpaper
 
 `assets/aero-water.svg` and `assets/aero-water-dark.svg` are original artwork drawn for this project (Nov 2, 2026). They replaced the earlier diinki-aero crop, whose source photographs had no stated rights. No third-party images are bundled.
+
+## Fonts
+
+- **Tinos** and **Cousine** (latin subset, woff2, from the `@fontsource/tinos` and `@fontsource/cousine` 5.x packages), SIL Open Font License 1.1. Bundled in `assets/fonts/` with their license files `OFL-Tinos.txt` and `OFL-Cousine.txt`. https://github.com/googlefonts/tinos
 
 ## Loaded at runtime (not bundled)
 

@@ -1,3 +1,11 @@
+/* Tinos (the free Times New Roman) and Cousine, served from this site (the CSP allows only 'self').
+   SIL Open Font License; license files are in assets/fonts. */
+@font-face { font-family: "Tinos"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/tinos-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Tinos"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/tinos-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Tinos"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/tinos-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cousine"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/cousine-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cousine"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/cousine-latin-700-normal.woff2") format("woff2"); }
+
 /* Jarvis Notes web. Colors mirror JarvisTheme.Role in the iOS app; see THIRD_PARTY_NOTICES.md for adapted styles. */
 
 :root {
@@ -25,8 +33,8 @@
   --space-lg: 16px;
   --space-xl: 24px;
   --radius-card: 20px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font: Tinos, "Times New Roman", Times, serif;
+  --mono: Cousine, "Courier New", ui-monospace, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -128,6 +136,35 @@ svg { width: 1.25em; height: 1.25em; flex: none; fill: currentColor; }
 .brand { display: flex; align-items: center; gap: var(--space-sm); font-weight: 700; font-size: 1.125rem; letter-spacing: 0.01em; }
 .brand-name { padding: 2px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--divider); }
 .topbar-actions { display: flex; gap: var(--space-sm); }
+
+/* Tabs: Notes is the app; How it works and Privacy are plain pages.
+   Phone: the tabs get their own row under the brand. Wider: they sit between the brand and the buttons. */
+.topbar { flex-wrap: wrap; }
+.tabs { order: 3; width: 100%; }
+.tabs ul { display: flex; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
+.tabs a {
+  display: block; padding: 6px 14px; border-radius: 999px;
+  color: var(--text-2); text-decoration: none; font-size: 1rem;
+  border: 1px solid transparent;
+}
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current="page"] { color: var(--text); background: var(--surface); border-color: var(--divider); font-weight: 700; }
+@media (min-width: 720px) {
+  .tabs { order: 0; width: auto; margin-right: auto; margin-left: var(--space-lg); }
+}
+
+/* How it works and Privacy pages */
+.page { max-width: 760px; padding-bottom: var(--space-xl); }
+.page h1 { margin-bottom: var(--space-md); }
+.page .card { padding: var(--space-xl); }
+.page .card + .card { margin-top: var(--space-lg); }
+.page h2 { margin-bottom: var(--space-sm); }
+.page p, .page li { color: var(--text-2); line-height: 1.55; }
+.page p + p { margin-top: var(--space-sm); }
+.page strong { color: var(--text); }
+.page ol, .page ul { margin: 0; padding-left: 1.25em; display: grid; gap: var(--space-sm); }
+.page a { color: var(--primary); font-weight: 700; }
+.page .lede { font-size: 1.1875rem; color: var(--text-2); margin: 0 0 var(--space-lg); }
 
 /* Glossy Aero orb: the one purely decorative flourish. */
 .brand-orb {
@@ -510,3 +547,6 @@ dialog::backdrop { background: rgba(6, 24, 35, 0.45); }
   .aqua-button::before, .aqua-button::after { display: none; }
   .led.on { background: Highlight; }
 }
+
+.site-footer a { color: var(--primary); font-weight: 700; }
+@media (max-width: 719px) { .tabs ul { margin-left: -6px; } }

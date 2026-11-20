@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Vnua Lock transcribes in your browser. Audio is never uploaded and notes stay on your device.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy | Vnua Lock</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/tinos-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-orb" aria-hidden="true"></span>
+        <span class="brand-name">Vnua Lock</span>
+      </div>
+      <nav class="tabs" aria-label="Site">
+        <ul>
+          <li><a href="./">Notes</a></li>
+          <li><a href="how-it-works.html">How it works</a></li>
+          <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main class="page" id="main">
+      <h1>Privacy</h1>
+      <p class="lede">Your recordings and notes stay on your device.</p>
+
+      <section class="card" aria-labelledby="where-title">
+        <h2 id="where-title">Where your data goes</h2>
+        <ul>
+          <li>Your audio is processed in this browser and never uploaded. It's kept only until you close the tab.</li>
+          <li>Notes are saved in this browser's storage, on this device. There are no accounts, analytics or API keys.</li>
+          <li>The first transcription downloads the Whisper model from Hugging Face and the engine code from jsDelivr. Like any download, those two services can see your IP address.</li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="control-title">
+        <h2 id="control-title">Deleting your notes</h2>
+        <p>On the Notes tab, open Settings (the gear button), then choose <strong>Delete all notes on this device</strong>. Clearing this site's data in your browser does the same.</p>
+      </section>
+
+      <section class="card" aria-labelledby="credits-title">
+        <h2 id="credits-title">Credits</h2>
+        <p>The glossy button and recorder styling are adapted from MIT-licensed SwiftUI projects by Bobby Bobak and Iain McKenzie. The water wallpaper is original artwork. Text is set in Tinos and Cousine (SIL Open Font License). Full notices are in <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Vnua Lock is made by <a href="https://adrielvent.github.io/vnua-systems/vnua-lock.html">Vnua Industries</a>.</p>
+    </footer>
+  </div>
+</body>
+</html>
