@@ -46,6 +46,8 @@ export function matchesQuery(note, query) {
     note.summary,
     note.transcript,
     note.manualNotes,
+    note.editedText,
+    ...(note.story?.answers ?? []),
     note.type,
     ...(note.tags ?? []),
     ...(note.keyPoints ?? []),

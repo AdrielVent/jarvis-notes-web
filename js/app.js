@@ -1,3 +1,4 @@
+import { buildStory, parts, source, storyLabel } from "./stories.js";
 import { demoNotes } from "./demo.js";
 import { DATE_FILTERS, availableTags, dateFilterTitle, filterNotes, hasActiveFilters } from "./filters.js";
 import { clock, dateLong, dateShort, durationShort, durationSpoken, noteToMarkdown } from "./format.js";
@@ -17,6 +18,7 @@ const transcriber = new Transcriber();
 const audioById = new Map();
 const audioUrlById = new Map();
 
+let bank = false;
 const ui = { query: "", dateFilter: "any", tag: null, selected: "new", detailOpen: false };
 const draft = { type: "Work Log", tags: "", manualNotes: "" };
 let recorderStatus = recordingSupported() ? "ready" : "unsupported";
@@ -130,7 +132,8 @@ function spokenDescription(note) {
   if (note.demo) parts.push("Demo note");
   const status = statusOf(note);
   if (status) parts.push(status.text);
-  else if (note.summary) parts.push(note.summary);
+  else if (bank && note.story) parts.push(storyLabel(note));
+  else if (note.editedText || note.summary) parts.push(note.editedText || note.summary);
   return parts.join(", ");
 }
 
@@ -159,11 +162,12 @@ function renderSelectors(tags) {
 }
 
 function rowHTML(note) {
-  const meta = [note.type, dateShort(note.createdAt)];
+  const meta = [bank ? storyLabel(note) : note.type, dateShort(note.createdAt)];
   if (note.durationSeconds) meta.push(durationShort(note.durationSeconds));
   if (note.tags?.length) meta.push(note.tags.join(", "));
   const status = statusOf(note);
-  const body = status ? statusHTML(status) : note.summary ? `<span class="note-preview">${esc(note.summary)}</span>` : "";
+  const preview = bank ? note.story.answers.filter(Boolean).join(" ") : note.editedText || note.summary;
+  const body = status ? statusHTML(status) : preview ? `<span class="note-preview">${esc(preview)}</span>` : "";
   const badge = note.demo ? '<span class="demo-badge" aria-hidden="true">DEMO</span>' : "";
   return `<li><button type="button" class="note-row" data-id="${esc(note.id)}"${ui.selected === note.id ? ' aria-current="true"' : ""} aria-label="${esc(spokenDescription(note))}">
     <span class="note-text"><span class="note-title">${esc(note.title)}${badge}</span><span class="note-meta">${esc(meta.join(" · "))}</span>${body}</span>${icon("chevron-right")}</button></li>`;
@@ -173,6 +177,7 @@ function emptyStateHTML() {
   if (!store.allowsWrites) {
     return `${icon("lock")}<h2>Notes Unavailable</h2><p>Your saved notes are still in this browser. Use Retry above to load them again.</p>`;
   }
+  if (bank && !store.notes.some(n => n.story && n.section === sections.selected)) return "<h2>No stories yet</h2><p>Open a note in All notes and choose Create STAR draft.</p>";
   if (ui.query.trim()) {
     return `${icon("search")}<h2>No Results for “${esc(ui.query.trim())}”</h2><p>Check the spelling or try a different search.</p>`;
   }
@@ -183,8 +188,18 @@ function emptyStateHTML() {
   const demoButton = store.notes.length === 0
     ? '<button type="button" class="secondary-button" data-action="load-demo">Load Demo Notes</button>'
     : "";
-  return `${icon("mic")}<h2>No Notes in ${esc(sections.selected)}</h2><p>Record a voice log and Vnua Lock will transcribe it and write organized notes.</p>
+  return `${icon("mic")}<h2>No entries yet</h2><p>Record a work update or type a note to start your log.</p>
     <div class="empty-actions">${demoButton}</div>`;
+}
+
+for (const id of ["logs", "stories"]) {
+  $(id).onclick = () => {
+    bank = id === "stories";
+    $("logs").setAttribute("aria-pressed", String(!bank));
+    $("stories").setAttribute("aria-pressed", String(bank));
+    el.search.placeholder = bank ? "Search stories" : "Search notes";
+    renderList();
+  };
 }
 
 function renderList() {
@@ -192,7 +207,7 @@ function renderList() {
   if (ui.tag !== null && !tags.includes(ui.tag)) ui.tag = null;
   renderSelectors(tags);
 
-  const notes = filterNotes(store.notes, { section: sections.selected, query: ui.query, dateFilter: ui.dateFilter, tag: ui.tag });
+  const notes = filterNotes(bank ? store.notes.filter(n => n.story) : store.notes, { section: sections.selected, query: ui.query, dateFilter: ui.dateFilter, tag: ui.tag });
   const processing = notes.filter(isProcessing).length;
   el.count.hidden = notes.length === 0;
   el.count.textContent = `${notes.length} ${notes.length === 1 ? "note" : "notes"}${processing ? ` · ${processing} processing` : ""}`;
@@ -295,15 +310,7 @@ function recorderHelpHTML() {
 function recorderPaneHTML() {
   const typeOptions = NOTE_TYPES.map((type) => `<option${type === draft.type ? " selected" : ""}>${type}</option>`).join("");
   return `<div class="pane">
-    ${headerHTML("New Voice Log")}
-    <div class="card pane-section">
-      <div class="form-grid">
-        <label class="field">Type<select id="draft-type">${typeOptions}</select></label>
-        <label class="field">Tags <span class="field-hint">Separate with commas</span>
-          <input id="draft-tags" type="text" autocomplete="off" value="${esc(draft.tags)}" placeholder="SHPE, CAD"></label>
-      </div>
-      <p class="footnote">Saved to <strong>${esc(sections.selected)}</strong>.</p>
-    </div>
+    ${headerHTML("New Note")}
     <div class="recorder" role="group" aria-label="Recorder">
       <div class="recorder-bezel">
         <div class="grille" aria-hidden="true"></div>
@@ -324,6 +331,14 @@ function recorderPaneHTML() {
         <button type="button" class="secondary-button" data-action="upload">${icon("upload")}Transcribe an Audio File</button>
         <input type="file" id="upload-input" accept="audio/*,video/webm,video/mp4" hidden>
       </div>
+    </div>
+    <div class="card pane-section">
+      <div class="form-grid">
+        <label class="field">Type<select id="draft-type">${typeOptions}</select></label>
+        <label class="field">Tags <span class="field-hint">Separate with commas</span>
+          <input id="draft-tags" type="text" autocomplete="off" value="${esc(draft.tags)}" placeholder="SHPE, CAD"></label>
+      </div>
+      <p class="footnote">Saved to <strong>${esc(sections.selected)}</strong>.</p>
     </div>
     <details class="card pane-section">
       <summary>Type notes instead</summary>
@@ -370,6 +385,97 @@ function audioUrl(id) {
   return audioUrlById.get(id);
 }
 
+function readingTools(note) {
+  const edited = note.editedText != null
+    ? `<h3>Edited note</h3><p class="transcript">${esc(note.editedText)}</p>
+       <p class="footnote">Summary and key points below reflect the original.</p>` : "";
+  return `<section class="pane-section">${edited}
+    ${note.story ? `<strong>${esc(storyLabel(note))}</strong>` : ""}
+    <div class="pane-actions">
+      <button class="link-button" data-action="edit">Edit note &amp; tags</button>
+      <button class="link-button" data-action="story">${note.story ? "Review STAR draft" : "Create STAR draft"}</button>
+    </div></section>`;
+}
+
+function evidenceHTML(story, index, text) {
+  const quotes = story.quotes[index];
+  if (!quotes.length) return '<p class="secondary">No matching quote</p>';
+  return quotes.map((quote, position) => text.includes(quote)
+    ? `<button type="button" class="link-button evidence" data-part="${index}" data-quote="${position}">View evidence · ${esc(quote)}</button>`
+    : `<p class="secondary">Earlier source · ${esc(quote)}</p>`
+  ).join("");
+}
+
+function showEditor(note, storyMode, rebuild = false) {
+  const form = $("editor-form");
+  const story = storyMode && (rebuild || !note.story ? buildStory(note) : note.story);
+  const fields = storyMode ? `<p>${esc(storyLabel({ ...note, story }))}. Check each quote against the source before sharing.</p>
+    ${parts.map((part, i) => `<label class="field">${part}
+      <textarea name="part" placeholder="Leave open without evidence">${esc(story.answers[i])}</textarea></label>
+      ${evidenceHTML(story, i, source(note))}`).join("")}
+    <details><summary>View current source · ${esc(note.title)}</summary><p class="transcript">${esc(source(note))}</p></details>
+    ${note.story && !rebuild ? '<button type="button" class="link-button" id="rebuild">Rebuild from current note</button>' : ""}`
+    : `<label class="field">Edited note<textarea name="text" required>${esc(source(note))}</textarea></label>
+       <label class="field">Tags, separated by commas<input name="tags" value="${esc((note.tags ?? []).join(", "))}"></label>
+       <p>The original stays unchanged.</p>`;
+  form.innerHTML = `<h2 id="editor-title">${storyMode ? "Story Bank" : "Edit note"}</h2>
+    <p>${esc(note.title)}${note.demo ? " · Demo edits are removed with demo notes." : ""}</p>${fields}
+    <p role="alert"></p><div class="dialog-actions"><button class="secondary-button">Save</button>
+    <button class="link-button" type="button" id="dismiss">Cancel</button></div>`;
+  for (const button of form.querySelectorAll(".evidence")) {
+    button.onclick = () => {
+      const quote = story.quotes[button.dataset.part][button.dataset.quote];
+      const text = source(note);
+      const start = text.indexOf(quote);
+      const details = form.querySelector("details");
+      const mark = document.createElement("mark");
+      mark.textContent = quote;
+      mark.tabIndex = -1;
+      details.querySelector("p").replaceChildren(text.slice(0, start), mark, text.slice(start + quote.length));
+      details.open = true;
+      mark.focus();
+      mark.scrollIntoView({ block: "center" });
+    };
+  }
+  $("editor").scrollTop = 0;
+  $("dismiss").onclick = () => $("editor").close();
+  if ($("rebuild")) $("rebuild").onclick = () => {
+    if (confirm("Replace the draft and your edits with new quotes? Save to keep the replacement.")) showEditor(note, true, true);
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const changes = {};
+    if (storyMode) changes.story = { ...story, answers: data.getAll("part") };
+    else {
+      const text = data.get("text").trim();
+      if (!text) {
+        form.querySelector('[role="alert"]').textContent = "Enter note text.";
+        return;
+      }
+      if (text !== source(note)) {
+        changes.editedText = text;
+        changes.textRevision = (note.textRevision ?? 0) + 1;
+      }
+      changes.tags = parseTags(data.get("tags"));
+    }
+    try {
+      if (store.get(note.id) !== note || !store.allowsWrites || !store.update(note.id, changes)) throw new Error();
+    } catch {
+      store.load();
+      note = store.get(note.id) ?? note;
+      form.querySelector('[role="alert"]').textContent = "Could not save. Check browser storage and retry.";
+      return;
+    }
+    $("editor").close();
+    render();
+    $("detail-title").focus();
+    announce("Saved.");
+  };
+  if (!$("editor").open) $("editor").showModal();
+  form.querySelector("textarea").focus();
+}
+
 function notePaneHTML(note) {
   const meta = [note.type, dateLong(note.createdAt)];
   if (note.durationSeconds) meta.push(durationShort(note.durationSeconds));
@@ -405,7 +511,7 @@ function notePaneHTML(note) {
   }
   if (note.transcript) {
     const open = !note.summary && !note.keyPoints?.length ? " open" : "";
-    blocks.push(`<details class="card pane-section"${open}><summary>Transcript</summary><p class="transcript">${esc(note.transcript)}</p></details>`);
+    blocks.push(`<details class="card pane-section"${open}><summary>Original transcript</summary><p class="transcript">${esc(note.transcript)}</p></details>`);
   }
 
   const organizedFootnote = note.status === "ready" && !note.demo && note.transcript
@@ -416,6 +522,7 @@ function notePaneHTML(note) {
     ${headerHTML(note.title)}
     <div class="card pane-section"><p class="meta-line">${esc(meta.join(" · "))}</p>${tags}${demo}</div>
     ${statusCard}
+    ${!isProcessing(note) && source(note) ? readingTools(note) : ""}
     ${blocks.join("")}
     ${organizedFootnote}
     <div class="pane-actions">
@@ -446,7 +553,9 @@ function renderDetail() {
       mounted = { view: "note", key, id: note.id };
     }
   }
-  document.body.classList.toggle("detail-open", ui.detailOpen && !DESKTOP.matches);
+  const overlay = ui.detailOpen && !DESKTOP.matches;
+  document.body.classList.toggle("detail-open", overlay);
+  for (const region of document.querySelectorAll(".topbar, .list-pane, .site-footer")) region.inert = overlay;
 }
 
 function render() {
@@ -573,6 +682,7 @@ async function runTranscription(id) {
       throw new StageError("This browser couldn't read that audio format. Try a WAV, MP3, M4A, or WebM file.");
     }
     if (samples.length < SAMPLE_RATE / 2) throw new StageError("The recording is shorter than half a second. Record a little longer.");
+    if (!samples.some(sample => sample !== 0)) throw new StageError("The recording is silent. Check your microphone and try again.");
     const measured = Math.round(samples.length / SAMPLE_RATE);
     let text;
     try {
@@ -697,7 +807,9 @@ el.tagFilter.addEventListener("change", () => {
 
 el.list.addEventListener("click", (event) => {
   const row = event.target.closest(".note-row");
-  if (row) openDetail(row.dataset.id);
+  if (!row) return;
+  openDetail(row.dataset.id);
+  if (bank) showEditor(store.get(row.dataset.id), true);
 });
 
 el.empty.addEventListener("click", (event) => {
@@ -730,6 +842,8 @@ el.detail.addEventListener("click", async (event) => {
   if (!button || button.disabled) return;
   const note = ui.selected === "new" ? null : store.get(ui.selected);
   switch (button.dataset.action) {
+    case "edit": showEditor(note, false); break;
+    case "story": showEditor(note, true); break;
     case "back": closeDetail(); break;
     case "start": await startRecording(); break;
     case "pause": recorder.pause(); recorderStatus = "paused"; announce("Paused."); render(); break;
@@ -752,7 +866,7 @@ el.detail.addEventListener("click", async (event) => {
       break;
     case "download": if (note) downloadMarkdown(note); break;
     case "delete":
-      if (note && window.confirm(`Delete “${note.title}”? This can't be undone.`)) {
+      if (note && window.confirm(`Delete “${note.title}”${note.story ? " and its STAR draft" : ""}? This can't be undone.`)) {
         if (!store.remove(note.id)) {
           savingPausedAlert();
           break;
@@ -795,7 +909,10 @@ el.detail.addEventListener("input", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && ui.detailOpen && !DESKTOP.matches && !document.querySelector("dialog[open]")) closeDetail();
 });
-window.addEventListener("popstate", () => closeDetail({ fromHistory: true }));
+window.addEventListener("popstate", () => {
+  if ($("editor").open) $("editor").close();
+  closeDetail({ fromHistory: true });
+});
 DESKTOP.addEventListener("change", render);
 window.addEventListener("online", renderList);
 window.addEventListener("offline", renderList);

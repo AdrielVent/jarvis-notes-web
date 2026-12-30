@@ -1,3 +1,4 @@
+import { parts as storyParts, storyLabel } from "./stories.js";
 function parts(totalSeconds) {
   const seconds = Math.max(0, Math.round(totalSeconds));
   return { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60), s: seconds % 60 };
@@ -54,5 +55,13 @@ export function noteToMarkdown(note) {
   }
   if (note.manualNotes) lines.push("", "## My notes", "", note.manualNotes);
   if (note.transcript) lines.push("", "## Transcript", "", note.transcript);
+  if (note.editedText != null) lines.push("", "## Edited note", "", note.editedText);
+  if (note.story) {
+    lines.push("", "## Story Bank", "", storyLabel(note));
+    storyParts.forEach((part, i) => {
+      lines.push("", "### " + part, "", note.story.answers[i] || "[Open]");
+      for (const quote of note.story.quotes[i]) lines.push("", "> Evidence: " + quote);
+    });
+  }
   return `${lines.join("\n")}\n`;
 }
