@@ -42,3 +42,23 @@ test("editing leaves original, saved quotes and user answers independent across 
   store.remove(note.id);
   assert.equal(data.get("jarvis.notes.v1"), "[]");
 });
+
+test("multi-note drafts preserve evidence source IDs and detect changed sources", () => {
+  const a = { id: "a", title: "Start", createdAt: "2026-01-01", transcript: "During testing the frame vibrated." };
+  const b = { id: "b", title: "Work", createdAt: "2026-01-02", transcript: "I designed a new bracket." };
+  const c = { id: "c", title: "Retest", createdAt: "2026-01-03", transcript: "As a result vibration decreased." };
+  const story = buildStory([c,b,a]);
+  assert.equal(story.evidence[0][0].noteId, "a");
+  assert.equal(story.evidence[2][0].noteId, "b");
+  assert.equal(story.evidence[3][0].noteId, "c");
+  const primary = { ...c, story };
+  assert.equal(stale(primary, [a,b,c]), false);
+  assert.equal(stale(primary, [a,c]), true);
+  assert.equal(stale(primary, [a,{...b,transcript:"Changed"},c]), true);
+  assert.match(noteToMarkdown(primary, [a,b,c]), /note ID: a/);
+});
+test("legacy STAR drafts remain readable", () => {
+  const draft = { ...original, story: { origin:"Original transcript", revision:0, quotes:[["During a trial, a clip broke."],[],[],[]],answers:["During a trial, a clip broke.","","",""] } };
+  assert.equal(stale(draft), false);
+  assert.equal(stale({...draft,textRevision:1}), true);
+});

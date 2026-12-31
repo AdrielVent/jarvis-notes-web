@@ -44,7 +44,7 @@ export function dateLong(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
 
-export function noteToMarkdown(note) {
+export function noteToMarkdown(note, allNotes = [note]) {
   const lines = [`# ${note.title}`, "", `${note.type} · ${dateLong(note.createdAt)}`];
   if (note.durationSeconds) lines[2] += ` · ${durationShort(note.durationSeconds)}`;
   if (note.tags?.length) lines.push("", `Tags: ${note.tags.join(", ")}`);
@@ -57,10 +57,19 @@ export function noteToMarkdown(note) {
   if (note.transcript) lines.push("", "## Transcript", "", note.transcript);
   if (note.editedText != null) lines.push("", "## Edited note", "", note.editedText);
   if (note.story) {
-    lines.push("", "## Story Bank", "", storyLabel(note));
+    lines.push("", "## Story Bank", "", storyLabel(note, allNotes));
+    if (note.story.sources?.length) {
+      lines.push("", "### Source notes");
+      for (const ref of note.story.sources) {
+        lines.push(`- ${ref.title} (ID: ${ref.id}; ${ref.origin}; ${allNotes.some(n => n.id === ref.id) ? "available" : "missing"})`);
+      }
+    }
     storyParts.forEach((part, i) => {
       lines.push("", "### " + part, "", note.story.answers[i] || "[Open]");
-      for (const quote of note.story.quotes[i]) lines.push("", "> Evidence: " + quote);
+      for (const [index, quote] of (note.story.quotes[i] ?? []).entries()) {
+        const ref = note.story.evidence?.[i]?.[index];
+        lines.push("", `> Evidence: ${quote}${ref ? ` [${ref.noteTitle}; note ID: ${ref.noteId}; ${ref.origin}]` : ""}`);
+      }
     });
   }
   return `${lines.join("\n")}\n`;

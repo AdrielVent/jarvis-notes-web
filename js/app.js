@@ -132,7 +132,7 @@ function spokenDescription(note) {
   if (note.demo) parts.push("Demo note");
   const status = statusOf(note);
   if (status) parts.push(status.text);
-  else if (bank && note.story) parts.push(storyLabel(note));
+  else if (bank && note.story) parts.push(storyLabel(note, store.notes));
   else if (note.editedText || note.summary) parts.push(note.editedText || note.summary);
   return parts.join(", ");
 }
@@ -162,7 +162,7 @@ function renderSelectors(tags) {
 }
 
 function rowHTML(note) {
-  const meta = [bank ? storyLabel(note) : note.type, dateShort(note.createdAt)];
+  const meta = [bank ? storyLabel(note, store.notes) : note.type, dateShort(note.createdAt)];
   if (note.durationSeconds) meta.push(durationShort(note.durationSeconds));
   if (note.tags?.length) meta.push(note.tags.join(", "));
   const status = statusOf(note);
@@ -390,7 +390,7 @@ function readingTools(note) {
     ? `<h3>Edited note</h3><p class="transcript">${esc(note.editedText)}</p>
        <p class="footnote">Summary and key points below reflect the original.</p>` : "";
   return `<section class="pane-section">${edited}
-    ${note.story ? `<strong>${esc(storyLabel(note))}</strong>` : ""}
+    ${note.story ? `<strong>${esc(storyLabel(note, store.notes))}</strong>` : ""}
     <div class="pane-actions">
       <button class="link-button" data-action="edit">Edit note &amp; tags</button>
       <button class="link-button" data-action="story">${note.story ? "Review STAR draft" : "Create STAR draft"}</button>
@@ -398,23 +398,35 @@ function readingTools(note) {
 }
 
 function evidenceHTML(story, index, text) {
-  const quotes = story.quotes[index];
+  const quotes = story.quotes[index] ?? [];
   if (!quotes.length) return '<p class="secondary">No matching quote</p>';
-  return quotes.map((quote, position) => text.includes(quote)
-    ? `<button type="button" class="link-button evidence" data-part="${index}" data-quote="${position}">View evidence · ${esc(quote)}</button>`
-    : `<p class="secondary">Earlier source · ${esc(quote)}</p>`
-  ).join("");
+  return quotes.map((quote, position) => {
+    const ref = story.evidence?.[index]?.[position];
+    const linked = ref ? store.get(ref.noteId) : null;
+    const current = linked ? source(linked).includes(quote) : !ref && text.includes(quote);
+    return current
+      ? `<button type="button" class="link-button evidence" data-part="${index}" data-quote="${position}">View evidence · ${esc(ref?.noteTitle ?? "")} ${esc(quote)}</button>`
+      : `<p class="secondary">Archived evidence · ${esc(ref?.noteTitle ?? "")} · ${esc(quote)}</p>`;
+  }).join("");
 }
 
-function showEditor(note, storyMode, rebuild = false) {
+function showEditor(note, storyMode, rebuild = false, selectedIds = null) {
   const form = $("editor-form");
-  const story = storyMode && (rebuild || !note.story ? buildStory(note) : note.story);
-  const fields = storyMode ? `<p>${esc(storyLabel({ ...note, story }))}. Check each quote against the source before sharing.</p>
+  const candidates = store.notes.filter(n => n.id !== note.id && n.section === note.section && !isProcessing(n) && source(n)).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  const ids = [note.id, ...(selectedIds ?? note.story?.sources?.map(r => r.id) ?? []).filter(id => id !== note.id)].slice(0,3);
+  const chosenNotes = ids.map(id => store.get(id)).filter(Boolean);
+  const story = storyMode && (rebuild || !note.story ? buildStory(chosenNotes) : note.story);
+  const fields = storyMode ? `<p>${esc(storyLabel({ ...note, story }, store.notes))}. Check each quote against the source before sharing.</p>
+    <fieldset class="story-sources"><legend>Evidence sources · up to 3 notes</legend>
+      <label><input type="checkbox" checked disabled> ${esc(note.title)} (this note)</label>
+      ${candidates.map(n => `<label><input type="checkbox" class="source-choice" value="${esc(n.id)}"${ids.includes(n.id) ? " checked" : ""}> ${esc(n.title)}</label>`).join("")}
+      <p class="footnote">Select supporting notes about the same project, then rebuild. Existing notes remain unchanged.</p>
+      <button type="button" class="secondary-button" id="rebuild">Rebuild from selected notes</button>
+    </fieldset>
     ${parts.map((part, i) => `<label class="field">${part}
       <textarea name="part" placeholder="Leave open without evidence">${esc(story.answers[i])}</textarea></label>
       ${evidenceHTML(story, i, source(note))}`).join("")}
-    <details><summary>View current source · ${esc(note.title)}</summary><p class="transcript">${esc(source(note))}</p></details>
-    ${note.story && !rebuild ? '<button type="button" class="link-button" id="rebuild">Rebuild from current note</button>' : ""}`
+    <details><summary>View evidence source</summary><p class="transcript">${esc(source(note))}</p></details>`
     : `<label class="field">Edited note<textarea name="text" required>${esc(source(note))}</textarea></label>
        <label class="field">Tags, separated by commas<input name="tags" value="${esc((note.tags ?? []).join(", "))}"></label>
        <p>The original stays unchanged.</p>`;
@@ -424,14 +436,18 @@ function showEditor(note, storyMode, rebuild = false) {
     <button class="link-button" type="button" id="dismiss">Cancel</button></div>`;
   for (const button of form.querySelectorAll(".evidence")) {
     button.onclick = () => {
-      const quote = story.quotes[button.dataset.part][button.dataset.quote];
-      const text = source(note);
+      const part = Number(button.dataset.part), position = Number(button.dataset.quote);
+      const quote = story.quotes[part][position];
+      const ref = story.evidence?.[part]?.[position];
+      const linked = ref ? store.get(ref.noteId) : note;
+      const text = linked ? source(linked) : "";
       const start = text.indexOf(quote);
       const details = form.querySelector("details");
       const mark = document.createElement("mark");
       mark.textContent = quote;
       mark.tabIndex = -1;
-      details.querySelector("p").replaceChildren(text.slice(0, start), mark, text.slice(start + quote.length));
+      if (start < 0) details.querySelector("p").textContent = "Source changed or missing; original evidence quote is preserved above.";
+      else details.querySelector("p").replaceChildren(text.slice(0, start), mark, text.slice(start + quote.length));
       details.open = true;
       mark.focus();
       mark.scrollIntoView({ block: "center" });
@@ -440,13 +456,23 @@ function showEditor(note, storyMode, rebuild = false) {
   $("editor").scrollTop = 0;
   $("dismiss").onclick = () => $("editor").close();
   if ($("rebuild")) $("rebuild").onclick = () => {
-    if (confirm("Replace the draft and your edits with new quotes? Save to keep the replacement.")) showEditor(note, true, true);
+    const selected = [...form.querySelectorAll(".source-choice:checked")].map(input => input.value);
+    if (selected.length > 2) { form.querySelector('[role="alert"]').textContent = "Choose no more than two supporting notes."; return; }
+    if (note.story && !confirm("Replace this STAR draft and any unsaved edits with new evidence?")) return;
+    showEditor(note, true, true, [note.id, ...selected]);
   };
   form.onsubmit = event => {
     event.preventDefault();
     const data = new FormData(form);
     const changes = {};
-    if (storyMode) changes.story = { ...story, answers: data.getAll("part") };
+    if (storyMode) {
+      const selected = [note.id, ...[...form.querySelectorAll(".source-choice:checked")].map(input => input.value)];
+      if (selected.length > 3 || selected.length !== ids.length || selected.some(id => !ids.includes(id))) {
+        form.querySelector('[role="alert"]').textContent = "Select up to three notes and press Rebuild before saving.";
+        return;
+      }
+      changes.story = { ...story, answers: data.getAll("part") };
+    }
     else {
       const text = data.get("text").trim();
       if (!text) {
@@ -763,7 +789,7 @@ function removeDemo() {
 }
 
 function downloadMarkdown(note) {
-  const blob = new Blob([noteToMarkdown(note)], { type: "text/markdown" });
+  const blob = new Blob([noteToMarkdown(note, store.notes)], { type: "text/markdown" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = `${note.title.replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 60) || "note"}.md`;
@@ -855,7 +881,7 @@ el.detail.addEventListener("click", async (event) => {
     case "copy":
       if (note) {
         try {
-          await navigator.clipboard.writeText(noteToMarkdown(note));
+          await navigator.clipboard.writeText(noteToMarkdown(note, store.notes));
           announce("Copied as Markdown.");
           button.lastChild.textContent = "Copied";
           setTimeout(() => { if (button.isConnected) button.lastChild.textContent = "Copy as Markdown"; }, 1500);
